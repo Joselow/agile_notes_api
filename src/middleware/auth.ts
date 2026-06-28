@@ -43,6 +43,8 @@ export const validateApiKey = (req: Request, res: Response, next: NextFunction) 
 export const authRecordNotes = catchMiddlewareErrors((req: Request, res: Response, next: NextFunction) => {
   const source = req.headers['x-auth-source'];
 
+  req.body.source = source;
+
   if (source === (process.env.AUTH_SOURCE ?? 'external')) {
     // Si la fuente es externa, ejecutamos el middleware de API Key Estática
     return validateApiKey(req, res, next);

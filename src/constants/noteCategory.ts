@@ -1,24 +1,32 @@
 /** Stored lowercase; accepts legacy Title Case from DB */
-export const NOTE_CATEGORIES = ['task', 'apunte', 'aprendizaje'] as const
+export const NOTE_CATEGORIES = [
+  'task',
+  'frase',
+  'por_estudiar',
+  'aprendizaje',
+  'apunte',
+] as const
+
 export type NoteCategoryKey = (typeof NOTE_CATEGORIES)[number]
 
-const LEGACY_MAP: Record<string, NoteCategoryKey> = {
+export const LEGACY_CATEGORY_MAP: Record<string, NoteCategoryKey> = {
   Task: 'task',
+  Frase: 'frase',
+  'Por Estudiar': 'por_estudiar',
   Apunte: 'apunte',
   Aprendizaje: 'aprendizaje',
 }
 
-export function normalizeCategory(input: string | undefined | null): NoteCategoryKey {
-  const raw = (input ?? 'apunte').trim()
-  const lower = raw.toLowerCase()
-  if (NOTE_CATEGORIES.includes(lower as NoteCategoryKey)) {
-    return lower as NoteCategoryKey
-  }
-  const mapped = LEGACY_MAP[raw]
-  if (mapped) return mapped
-  return 'apunte'
+/** External note prefix letter → category (T:, F:, E:, A:) */
+export const PREFIX_CATEGORY_MAP: Record<string, NoteCategoryKey> = {
+  t: 'task',
+  f: 'frase',
+  e: 'por_estudiar',
+  a: 'aprendizaje',
 }
 
-export function isTaskCategory(category: string | undefined | null): boolean {
-  return normalizeCategory(category) === 'task'
-}
+export const DEFAULT_NOTE_CATEGORY: NoteCategoryKey = 'apunte'
+
+export const APP_NOTE_ORIGIN = 'app'
+
+export const DEFAULT_NOTE_ORIGIN = 'whatsapp'

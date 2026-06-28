@@ -4,6 +4,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { notes, type NewNote, type Note } from "../database/schemes/note.js"
 
 import { NOTE_TYPE, type NoteTypeT } from "../constants/noteType.js";
+import type { NoteCategoryKey } from "../constants/noteCategory.js";
 
 const createNote = async (note: NewNote) => {
   const [newNote] = await db.insert(notes).values(note).returning();
@@ -15,11 +16,13 @@ const getNotes = (
   type?: NoteTypeT,
   dateStart?: string,
   dateEnd?: string,
+  category?: NoteCategoryKey,
 ): Promise<Note[]> => {
   const filters = [];
 
   if (userId) filters.push(eq(notes.user_id, userId));
   if (type) filters.push(eq(notes.type, NOTE_TYPE[type].id));
+  if (category) filters.push(eq(notes.category, category));
 
   if (dateStart && dateEnd) {
     filters.push(sql`CAST(${notes.createdAt} AS DATE) >= ${dateStart}::date`);
@@ -34,7 +37,7 @@ const getNotes = (
     filters.length === 0 ? undefined : filters.length === 1 ? filters[0] : and(...filters);
 
   const q = db.select().from(notes);
-  return condition ? q.where(condition) : q;
+  return condition ? q.orderBy(notes.createdAt).where(condition) : q;
 };
 
 const getNoteByIdForUser = async (
@@ -66,8 +69,9 @@ const updateNoteById = async (
 
 const deleteNoteById = async (
   id: string,
-): Promise<void> => {
-  await db.delete(notes).where(eq(notes.id, id));
+): Promise<Note | undefined> => {
+  const [deleted] = await db.delete(notes).where(eq(notes.id, id)).returning();
+  return deleted;
 };
 
 export { createNote, getNotes, getNoteByIdForUser, updateNoteById, deleteNoteById };

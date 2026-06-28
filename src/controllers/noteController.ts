@@ -8,11 +8,14 @@ import {
   deleteNoteById,
 } from "../services/noteService.js";
 import { NOTE_TYPE, NOTE_TYPE_OPTIONS, type NoteTypeT } from "../constants/noteType.js";
+import { NOTE_CATEGORIES, type NoteCategoryKey } from "../constants/noteCategory.js";
 import {
   isTaskCategory,
+  isValidCategory,
   normalizeCategory,
-  type NoteCategoryKey,
-} from "../constants/noteCategory.js";
+  parseExternalNoteContent,
+} from "../helpers/noteCategory.js";
+import { isAppOrigin, normalizeNoteOrigin } from "../helpers/noteOrigin.js";
 import { simpleSuccess, success } from "../utils/responses.js";
 import { catchErrors } from "../utils/catchErrors.js";
 import { NotFoundError404 } from "../errors/NotFoundError404.js";
@@ -48,23 +51,32 @@ export const createNote = catchErrors(async (req: Request, res: Response) => {
     throw new InternalServerError505("User not provided");
   }
 
-  const cat = normalizeCategory(category);
-  const completed = isTaskCategory(cat) ? Boolean(is_completed) : false;
-  const originVal =
-    typeof origin === "string" && origin.trim()
-      ? origin.trim().slice(0, 30)
-      : "whatsapp";
+  const originVal = normalizeNoteOrigin(origin);
 
-  await createNoteService({
+  let finalContent = String(content);
+  let cat: NoteCategoryKey;
+
+  if (isAppOrigin(originVal)) {
+    cat = normalizeCategory(category);
+  } else {
+    const parsed = parseExternalNoteContent(finalContent);
+    finalContent = parsed.content;
+    cat = parsed.category;
+  }
+
+  const completed = isTaskCategory(cat) ? Boolean(is_completed) : false;
+
+  const note = await createNoteService({
     user_id: Number(defaultUserId),
     type: noteType.id,
-    content: String(content),
+    content: finalContent,
     category: cat,
     is_completed: completed,
     origin: originVal,
   });
 
   success(res, 201, {
+    data: note,
     message: "Note created successfully",
   });
 });
@@ -72,12 +84,20 @@ export const createNote = catchErrors(async (req: Request, res: Response) => {
 export const getNotes = catchErrors(async (req: Request, res: Response) => {
   const userId = req.user?.id;
 
-  const { type, date_start, date_end } = req.query;
+  const { type, date_start, date_end, category } = req.query;
 
   if (type && !NOTE_TYPE_OPTIONS.includes(type as string)) {
     throw new BadRequestError400(
       "Invalid note type, the options are: " + NOTE_TYPE_OPTIONS.join(", "),
     );
+  }
+
+  if (category !== undefined && String(category).trim() !== "") {
+    if (!isValidCategory(String(category))) {
+      throw new BadRequestError400(
+        "Invalid category, the options are: " + NOTE_CATEGORIES.join(", "),
+      );
+    }
   }
 
   if (date_start && date_end && String(date_start) > String(date_end)) {
@@ -89,6 +109,9 @@ export const getNotes = catchErrors(async (req: Request, res: Response) => {
     type as NoteTypeT | undefined,
     date_start as string | undefined,
     date_end as string | undefined,
+    category !== undefined && String(category).trim() !== ""
+      ? normalizeCategory(String(category))
+      : undefined,
   );
   simpleSuccess(res, 200, notes);
 });
@@ -156,6 +179,9 @@ export const deleteNote = catchErrors(async (req: Request, res: Response) => {
   if (!id) {
     throw new BadRequestError400("Note id is required");
   }
-  await deleteNoteById(id);
-  simpleSuccess(res, 200, { message: "Note deleted successfully" });
+  const deleted = await deleteNoteById(id);
+  if (!deleted) {
+    throw new NotFoundError404("Note not found");
+  }
+  simpleSuccess(res, 200, { id: deleted.id });
 });
