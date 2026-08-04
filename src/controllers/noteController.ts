@@ -10,7 +10,7 @@ import {
 import { NOTE_TYPE, NOTE_TYPE_OPTIONS, type NoteTypeT } from "../constants/noteType.js";
 import { NOTE_CATEGORIES, type NoteCategoryKey } from "../constants/noteCategory.js";
 import {
-  isTaskCategory,
+  isCompletableCategory,
   isValidCategory,
   normalizeCategory,
   parseExternalNoteContent,
@@ -64,7 +64,7 @@ export const createNote = catchErrors(async (req: Request, res: Response) => {
     cat = parsed.category;
   }
 
-  const completed = isTaskCategory(cat) ? Boolean(is_completed) : false;
+  const completed = isCompletableCategory(cat) ? Boolean(is_completed) : false;
 
   const note = await createNoteService({
     user_id: Number(defaultUserId),
@@ -84,7 +84,7 @@ export const createNote = catchErrors(async (req: Request, res: Response) => {
 export const getNotes = catchErrors(async (req: Request, res: Response) => {
   const userId = req.user?.id;
 
-  const { type, date_start, date_end, category } = req.query;
+  const { type, date_start, date_end, category, is_completed, q } = req.query;
 
   if (type && !NOTE_TYPE_OPTIONS.includes(type as string)) {
     throw new BadRequestError400(
@@ -92,7 +92,9 @@ export const getNotes = catchErrors(async (req: Request, res: Response) => {
     );
   }
 
-  if (category !== undefined && String(category).trim() !== "") {
+  const hasCategory = category !== undefined && String(category).trim() !== "";
+
+  if (hasCategory) {
     if (!isValidCategory(String(category))) {
       throw new BadRequestError400(
         "Invalid category, the options are: " + NOTE_CATEGORIES.join(", "),
@@ -104,14 +106,28 @@ export const getNotes = catchErrors(async (req: Request, res: Response) => {
     throw new BadRequestError400("date_start must be before or equal to date_end");
   }
 
+  const normalizedCategory = hasCategory ? normalizeCategory(String(category)) : undefined;
+
+  let isCompleted: boolean | undefined;
+  if (is_completed !== undefined && String(is_completed).trim() !== "") {
+    const raw = String(is_completed).trim().toLowerCase();
+    if (raw !== "true" && raw !== "false") {
+      throw new BadRequestError400("is_completed must be 'true' or 'false'");
+    }
+    if (!normalizedCategory || !isCompletableCategory(normalizedCategory)) {
+      throw new BadRequestError400("is_completed only applies to task or por_estudiar notes");
+    }
+    isCompleted = raw === "true";
+  }
+
   const notes = await getNotesService(
     userId,
     type as NoteTypeT | undefined,
     date_start as string | undefined,
     date_end as string | undefined,
-    category !== undefined && String(category).trim() !== ""
-      ? normalizeCategory(String(category))
-      : undefined,
+    normalizedCategory,
+    isCompleted,
+    q !== undefined && String(q).trim() !== "" ? String(q).trim() : undefined,
   );
   simpleSuccess(res, 200, notes);
 });
@@ -149,15 +165,15 @@ export const updateNote = catchErrors(async (req: Request, res: Response) => {
     }
     effectiveCategory = normalizeCategory(category);
     patch.category = effectiveCategory;
-    if (!isTaskCategory(effectiveCategory)) {
+    if (!isCompletableCategory(effectiveCategory)) {
       patch.is_completed = false;
     }
   }
 
   if (is_completed !== undefined) {
     const catForCompleted = patch.category ?? effectiveCategory;
-    if (!isTaskCategory(catForCompleted)) {
-      throw new BadRequestError400("is_completed only applies to task notes");
+    if (!isCompletableCategory(catForCompleted)) {
+      throw new BadRequestError400("is_completed only applies to task or por_estudiar notes");
     }
     patch.is_completed = Boolean(is_completed);
   }

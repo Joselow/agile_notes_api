@@ -39,6 +39,7 @@ export function parseExternalNoteContent(content: string): {
   return { category: DEFAULT_NOTE_CATEGORY, content: trimmed }
 }
 
-export function isTaskCategory(category: string | undefined | null): boolean {
-  return normalizeCategory(category) === 'task'
+export function isCompletableCategory(category: string | undefined | null): boolean {
+  const normalized = normalizeCategory(category)
+  return normalized === 'task' || normalized === 'por_estudiar'
 }
