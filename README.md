@@ -9,7 +9,7 @@ API REST pensada para el día a día: recibe notas de la app web o de integracio
 ## ✨ Qué aporta
 
 - 📥 **Entrada multicanal** — App web (JWT) e integraciones externas (API key).
-- 🏷️ **Categorías inteligentes** — Tareas, frases, por estudiar, aprendizajes y apuntes; prefijos automáticos desde WhatsApp (`T:`, `F:`, `E:`, `A:`).
+- 🏷️ **Categorías inteligentes** — Tareas, frases, por estudiar, aprendizajes, Idea Millonaria (`million-dollar-idea`) y apuntes; el token antes de `:` se busca en el mapa de prefijos (`IM:`, `T:`, `F:`, `E:`, `A:`).
 - 🔐 **Auth dual** — JWT para la SPA; API key para bots y servicios externos.
 - 🎙️ **Texto y audio** — Notas escritas o enlaces de voz en un mismo modelo.
 - ✅ **Tareas con estado** — Completadas solo cuando la categoría es `task`.

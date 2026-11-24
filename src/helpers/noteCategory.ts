@@ -27,13 +27,15 @@ export function parseExternalNoteContent(content: string): {
   content: string
 } {
   const trimmed = content.trimStart()
-  const match = trimmed.match(/^([TFEA]):\s?/i)
+  const match = trimmed.match(/^([^:\s]+):\s?/)
   if (match) {
-    const letter = match[1]!.toLowerCase()
-    const category = PREFIX_CATEGORY_MAP[letter] ?? DEFAULT_NOTE_CATEGORY
-    return {
-      category,
-      content: trimmed.slice(match[0].length),
+    const token = match[1]!.toLowerCase()
+    const category = PREFIX_CATEGORY_MAP[token]
+    if (category) {
+      return {
+        category,
+        content: trimmed.slice(match[0].length),
+      }
     }
   }
   return { category: DEFAULT_NOTE_CATEGORY, content: trimmed }

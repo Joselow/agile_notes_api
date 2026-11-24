@@ -4,6 +4,7 @@ export const NOTE_CATEGORIES = [
   'frase',
   'por_estudiar',
   'aprendizaje',
+  'million-dollar-idea',
   'apunte',
 ] as const
 
@@ -17,8 +18,9 @@ export const LEGACY_CATEGORY_MAP: Record<string, NoteCategoryKey> = {
   Aprendizaje: 'aprendizaje',
 }
 
-/** External note prefix letter → category (T:, F:, E:, A:) */
+/** External note prefix token → category (IM:, T:, F:, E:, A:) */
 export const PREFIX_CATEGORY_MAP: Record<string, NoteCategoryKey> = {
+  im: 'million-dollar-idea',
   t: 'task',
   f: 'frase',
   e: 'por_estudiar',

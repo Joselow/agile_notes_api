@@ -182,4 +182,7 @@ $RECYCLE.BIN/
 # Windows shortcuts
 *.lnk
 
+# WhatsApp linked-device credentials (WA_AUTH_DIR)
+wa_auth/
+
 # End of https://www.toptal.com/developers/gitignore/api/windows,linux,node

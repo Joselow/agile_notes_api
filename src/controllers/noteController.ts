@@ -1,21 +1,19 @@
 import type { Request, Response } from "express";
 
 import {
-  createNote as createNoteService,
   getNotes as getNotesService,
   getNoteByIdForUser,
   updateNoteById,
   deleteNoteById,
 } from "../services/noteService.js";
-import { NOTE_TYPE, NOTE_TYPE_OPTIONS, type NoteTypeT } from "../constants/noteType.js";
+import { registerExternalNote } from "../services/registerExternalNote.js";
+import { NOTE_TYPE_OPTIONS, type NoteTypeT } from "../constants/noteType.js";
 import { NOTE_CATEGORIES, type NoteCategoryKey } from "../constants/noteCategory.js";
 import {
   isCompletableCategory,
   isValidCategory,
   normalizeCategory,
-  parseExternalNoteContent,
 } from "../helpers/noteCategory.js";
-import { isAppOrigin, normalizeNoteOrigin } from "../helpers/noteOrigin.js";
 import { simpleSuccess, success } from "../utils/responses.js";
 import { catchErrors } from "../utils/catchErrors.js";
 import { NotFoundError404 } from "../errors/NotFoundError404.js";
@@ -33,47 +31,7 @@ function resolveUserId(req: Request): number {
 
 export const createNote = catchErrors(async (req: Request, res: Response) => {
   const { type, content, category, is_completed, origin } = req.body;
-
-  if (!type || content === undefined || content === "") {
-    throw new BadRequestError400("Type and content are required");
-  }
-
-  if (!NOTE_TYPE_OPTIONS.includes(type)) {
-    throw new BadRequestError400(
-      "Invalid note type, the options are: " + NOTE_TYPE_OPTIONS.join(", "),
-    );
-  }
-
-  const noteType = NOTE_TYPE[type as NoteTypeT];
-  const defaultUserId = process.env.DEFAULT_USER_ID;
-
-  if (!defaultUserId) {
-    throw new InternalServerError505("User not provided");
-  }
-
-  const originVal = normalizeNoteOrigin(origin);
-
-  let finalContent = String(content);
-  let cat: NoteCategoryKey;
-
-  if (isAppOrigin(originVal)) {
-    cat = normalizeCategory(category);
-  } else {
-    const parsed = parseExternalNoteContent(finalContent);
-    finalContent = parsed.content;
-    cat = parsed.category;
-  }
-
-  const completed = isCompletableCategory(cat) ? Boolean(is_completed) : false;
-
-  const note = await createNoteService({
-    user_id: Number(defaultUserId),
-    type: noteType.id,
-    content: finalContent,
-    category: cat,
-    is_completed: completed,
-    origin: originVal,
-  });
+  const note = await registerExternalNote({ type, content, category, is_completed, origin });
 
   success(res, 201, {
     data: note,

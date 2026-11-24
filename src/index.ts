@@ -62,6 +62,14 @@ app.use(notFound);
 
 app.listen(process.env.PORT, () => {
   console.log(`Server is running on port http://localhost:${process.env.PORT}`);
+  if (process.env.WA_ENABLED === "true") {
+    void import("./whatsapp/session.js")
+      .then((mod) => mod.startWhatsAppSession())
+      .catch((err: unknown) => {
+        const reason = err instanceof Error ? err.message : "unknown";
+        console.log(JSON.stringify({ level: "error", msg: "whatsapp session failed to start", reason }));
+      });
+  }
 });
 
 app.use(errorHandler);
