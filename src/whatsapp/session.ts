@@ -249,13 +249,19 @@ async function openSocket(): Promise<void> {
     const { connection, lastDisconnect, qr } = update;
     if (qr) qrcode.generate(qr, { small: true });
     if (connection === "close") {
-      const status = (lastDisconnect?.error as Boom | undefined)?.output?.statusCode;
+      const error = lastDisconnect?.error as Boom | undefined;
+      const status = error?.output?.statusCode;
       const loggedOut = status === DisconnectReason.loggedOut;
+    
       logEvent({
         level: "warn",
         msg: loggedOut ? "whatsapp logged out" : "whatsapp connection closed",
         status: status ?? null,
+        error: error?.message ?? null,
+        data: JSON.stringify(error?.output?.payload ?? {}),
+        stack: error?.stack ?? null,
       });
+    
       if (!loggedOut) scheduleReconnect();
       return;
     }
