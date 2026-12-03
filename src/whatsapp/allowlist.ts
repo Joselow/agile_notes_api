@@ -5,13 +5,18 @@ export type Allowlist = {
 
 export function normalizeChatEntry(entry: string): string | null {
   const trimmed = entry.trim();
+
   if (!trimmed) return null;
+
   if (trimmed.endsWith("@g.us")) return trimmed;
   if (trimmed.endsWith("@s.whatsapp.net")) return trimmed;
+  if (trimmed.endsWith("@lid")) return trimmed;
 
   const compact = trimmed.replace(/[\s-]/g, "");
   const digits = compact.startsWith("+") ? compact.slice(1) : compact;
+
   if (!/^\d+$/.test(digits)) return null;
+
   return `${digits}@s.whatsapp.net`;
 }
 

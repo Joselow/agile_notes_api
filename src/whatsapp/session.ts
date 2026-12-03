@@ -33,6 +33,51 @@ type WaLogger = {
   error(obj: unknown, msg?: string): void;
 };
 
+const DETAIL_LIMIT = 700;
+
+function serializeDetail(value: unknown): string {
+  const seen = new WeakSet<object>();
+  try {
+    const text = JSON.stringify(value, (key, current: unknown) => {
+      if (key === "noiseKey" || key === "signedIdentityKey" || key === "signedPreKey" || key === "creds") {
+        return "[redacted]";
+      }
+      if (typeof current === "bigint") return current.toString();
+      if (current instanceof Error) {
+        return {
+          name: current.name,
+          message: current.message,
+          stack: current.stack?.split("\n").slice(0, 4).join("\n"),
+        };
+      }
+      if (typeof current === "object" && current !== null) {
+        if (Buffer.isBuffer(current) || current instanceof Uint8Array) return "[bytes]";
+        if (seen.has(current)) return "[circular]";
+        seen.add(current);
+      }
+      return current;
+    });
+    if (!text) return "";
+    return text.length > DETAIL_LIMIT ? `${text.slice(0, DETAIL_LIMIT)}…` : text;
+  } catch {
+    return "";
+  }
+}
+
+function baileysReason(obj: unknown, msg?: string): { msg: string; detail?: string } {
+  if (typeof obj === "string" && obj.trim()) {
+    return { msg: msg?.trim() || obj };
+  }
+  let text = msg?.trim() || "";
+  if (!text && obj instanceof Error) text = obj.message;
+  if (!text && typeof obj === "object" && obj !== null && "msg" in obj) {
+    const nested = obj.msg;
+    if (typeof nested === "string" && nested.trim()) text = nested;
+  }
+  const detail = serializeDetail(obj);
+  return { msg: text || "baileys", ...(detail ? { detail } : {}) };
+}
+
 const waLogger: WaLogger = {
   level: "warn",
   child() {
@@ -41,11 +86,13 @@ const waLogger: WaLogger = {
   trace() {},
   debug() {},
   info() {},
-  warn(_obj: unknown, msg?: string) {
-    logEvent({ level: "warn", msg: msg ?? "baileys" });
+  warn(obj: unknown, msg?: string) {
+    const reason = baileysReason(obj, msg);
+    logEvent({ level: "warn", msg: reason.msg, ...(reason.detail ? { detail: reason.detail } : {}) });
   },
-  error(_obj: unknown, msg?: string) {
-    logEvent({ level: "error", msg: msg ?? "baileys" });
+  error(obj: unknown, msg?: string) {
+    const reason = baileysReason(obj, msg);
+    logEvent({ level: "error", msg: reason.msg, ...(reason.detail ? { detail: reason.detail } : {}) });
   },
 };
 
@@ -240,7 +287,7 @@ async function openSocket(): Promise<void> {
     auth: state,
     logger: waLogger,
     syncFullHistory: false,
-    markOnlineOnConnect: false,
+    markOnlineOnConnect: true,
   });
 
   sock.ev.on("creds.update", saveCreds);
@@ -271,6 +318,24 @@ async function openSocket(): Promise<void> {
   });
 
   sock.ev.on("messages.upsert", (event) => {
+
+    logEvent({
+      level: "info",
+      msg: "whatsapp messages received",
+      type: event.type,
+      count: event.messages.length,
+      messages: JSON.stringify(
+        event.messages.map((message) => ({
+          id: message.key.id ?? null,
+          remoteJid: message.key.remoteJid ?? null,
+          remoteJidAlt: message.key.remoteJidAlt ?? null,
+          fromMe: message.key.fromMe === true,
+          hasMessage: message.message != null,
+          messageTypes: Object.keys(message.message ?? {}),
+        })),
+      ),
+    });
+
     if (event.type !== "notify") return;
     for (const message of event.messages) {
       void handleMessage(sock, message, allowlist).catch((err: unknown) => {

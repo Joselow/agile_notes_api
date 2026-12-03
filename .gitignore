@@ -184,5 +184,6 @@ $RECYCLE.BIN/
 
 # WhatsApp linked-device credentials (WA_AUTH_DIR)
 wa_auth/
+wa_auth_test/
 
 # End of https://www.toptal.com/developers/gitignore/api/windows,linux,node
